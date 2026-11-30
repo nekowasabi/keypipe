@@ -83,7 +83,7 @@ run() {
   keys 'key code 51'                                  # delete: start from an empty draft
   paste "${TEXT_HEAD:-確認です }"
   press "メンバーをメンションする" 1                  # Slack's @ button: inserts @ and opens the picker
-  paste "$SLACK_HANDLE" "${COMPLETE_WAIT:-2}"
+  paste "$SLACK_HANDLE" "${COMPLETE_WAIT:-3}"
   keys 'key code 48' 1                                # Tab accepts the suggestion; Return is never sent
   paste "${TEXT_TAIL:- よろしくお願いします}"
   "$bin/ax" dump >"$out/before.ax"; "$bin/ax" value >"$out/before.value"

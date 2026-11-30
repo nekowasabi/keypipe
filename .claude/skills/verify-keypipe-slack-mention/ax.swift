@@ -66,6 +66,8 @@ case "check":
   exit(front == "com.google.Chrome" && focused().map(isComposer) == true ? 0 : 1)
 case "focus":
   // Why: setting AXFocused on the composer leaves DOM focus on the web area, so click it instead.
+  // The click lands on whatever window is on top, so it is only sent while Chrome is in front.
+  guard front == "com.google.Chrome" else { print("Chrome is not in front (\(front))"); exit(1) }
   guard let w = window(), let t = find(w, 0, isComposer), let pv = attr(t, "AXPosition"), let sv = attr(t, "AXSize") else {
     print("no composer"); exit(1)
   }
