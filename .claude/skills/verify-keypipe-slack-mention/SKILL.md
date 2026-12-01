@@ -1,6 +1,6 @@
 ---
 name: verify-keypipe-slack-mention
-description: Verify keypipe's tidy-slack rule (alt+@, LLM tidy of the focused field, pasted back by shell/slack-paste.js) on the real Slack web app in Chrome - a draft with a mention is tidied and the mention must still be a mention (an op with attributes.slackmention.id in Slack's own slack/texty clipboard JSON), not plain "@name" text. Drives the real daemon with pastes, Slack's @ button and the Opt+@ chord into the composer of the operator's self DM, copies the draft before and after, and keeps the evidence. Use after touching shell/slack-paste.js, the tidy-slack rule in ~/.config/keypipe/config.json, the hotkey input or output paths in Sources/keypipe, or before claiming a tidy keeps Slack mentions.
+description: Verify keypipe's tidy-slack rule (alt+@, LLM tidy of the focused field, pasted back by shell/slack-tidy.js) on the real Slack web app in Chrome - a draft with a mention is tidied and the mention must still be a mention (an op with attributes.slackmention.id in Slack's own slack/texty clipboard JSON), not plain "@name" text. Drives the real daemon with pastes, Slack's @ button and the Opt+@ chord into the composer of the operator's self DM, copies the draft before and after, and keeps the evidence. Use after touching shell/slack-tidy.js, the tidy-slack rule in ~/.config/keypipe/config.json, the hotkey input or output paths in Sources/keypipe, or before claiming a tidy keeps Slack mentions.
 ---
 
 # verify-keypipe-slack-mention
@@ -9,28 +9,38 @@ Goal. In Slack in Chrome, write a message with a mention, press Opt+@ (the `tidy
 and the message comes back tidied with the mention still a mention. Ctrl+@ (`tidy`) is retired:
 on 2026-12-01 the operator chose Opt+@ only (Ctrl+@ also left a blank line) and the browser app only.
 
-How it works. A hotkey with `focus: textField` reads the whole field as plain text (the
-composer's AXValue) and the transform sends it to an LLM. The output, `shell/slack-paste.js`,
-copies the draft first (Cmd+A, Cmd+C), takes the mention ops out of Slack's `slack/texty` JSON,
-finds each mention's label (`@Display Name`) in the tidied text, and pastes the text together
-with a rebuilt `slack/texty`, so Slack gets the mentions back as mentions. If the LLM dropped or
-reworded a label, it pastes nothing, leaves the draft as it was, puts the tidied text on the
-clipboard and exits 1 (keypipe shows the reason). `shell/slack-paste.js --self-test` checks the
-clipboard format and the rebuild without keys.
+How it works. The rule has no transform; its output is `shell/slack-tidy.js` with the tidy
+command `~/.config/keypipe/tidy.sh` (an LLM tidy of stdin). The script:
+1. Drops the character Opt+@ typed into Chrome itself (keypipe only listens, so the app gets the
+   chord too): ATOK types `¥` at the caret, the ABC layout `“`.
+2. Copies the field (Cmd+A, Cmd+C) and reads Slack's `slack/texty` ops, not the AXValue (which
+   shows a link without its `https://`).
+3. Swaps every part that is not prose for a marker `⟦n⟧`: an op with attributes (a mention
+   `slackmention`, a link `slackslug`), an embed (an emoji), a URL inside the text.
+4. Runs the tidy command on that text, puts the parts back at the markers, empties the field and
+   pastes the result with `slack/texty`. Pasting over a selection that starts with a link dropped
+   the prose (2026-12-01); pasting into the emptied field did not.
+5. Before the rebuild, it puts back an original line break the LLM dropped (the words around it
+   must match), then compares the text without spaces, line breaks and punctuation: the tidy may
+   only add those. The LLM dropped a sentence in 2 of 5 runs and a line break in 1 (2026-12-01).
+6. If the words changed, a marker is missing, repeated or out of order, or the command fails, it
+   pastes nothing, leaves the draft as it was, puts the tidied text on the clipboard and exits 1
+   (keypipe shows the reason).
 
-Before the fix (plain-text paste, 2026-12-01), Slack turned a pasted `@Display Name` back into a
-mention only sometimes: kept after a space or a line break, lost after `、` (evidence
-`20261201-081003`).
+`shell/slack-tidy.js --self-test` checks the split, the rebuild and the clipboard format without keys.
+
+History (2026-12-01): the plain-text paste of an LLM tidy of the whole AXValue lost a mention after
+`、` (evidence `20261201-081003`), dropped a URL line in 2 of 3 runs, and kept the `¥` Opt+@ typed
+mid-text.
 
 ## Setup (once per Mac)
 
-The rule in `~/.config/keypipe/config.json` (transform shortened; it is the LLM tidy, whose
-prompt also says to keep every `@` mention exactly):
+The rule in `~/.config/keypipe/config.json`; `tidy.sh` holds the tidy prompt, which tells the LLM
+to keep every `⟦n⟧` marker in place:
 
 ```json
 { "name": "tidy-slack", "label": "整形 (Slack)", "hotkey": "alt+@", "when": { "focus": "textField" },
-  "transform": "<LLM tidy of $KEYPIPE_INPUT>",
-  "output": { "shell": "$HOME/repos/keypipe/shell/slack-paste.js" } }
+  "output": { "shell": "$HOME/repos/keypipe/shell/slack-tidy.js $HOME/.config/keypipe/tidy.sh" } }
 ```
 
 Put the Slack ids of the browser's workspace in `~/.config/keypipe/verify-slack.env` (not in the repo):
@@ -61,7 +71,7 @@ the operator must keep hands off the Mac during a run (about 25 s). Ask before e
 
 ```sh
 .claude/skills/verify-keypipe-slack-mention/drive.sh doctor
-shell/slack-paste.js --self-test
+shell/slack-tidy.js --self-test
 ```
 
 Read-only. Checks the env file, that keypipe runs from this checkout, that the config has exactly
@@ -80,10 +90,12 @@ done
 The tidy is an LLM call, so one PASS proves little: the proof is 5 PASS in a row.
 
 Steps of one run: open the self DM and bring Chrome to the front; click the composer (found
-through Accessibility: an AXTextArea with class ql-editor); clear it; paste `確認です `; press
-Slack's @ button ("メンバーをメンションする"), paste `$SLACK_HANDLE`, accept the suggestion with
-Tab; paste ` よろしくお願いします`; copy the draft; press Opt+@; wait for the log line
-`keypipe hud alt+@`; copy the draft again. Return is never pressed and nothing is sent.
+through Accessibility: an AXTextArea with class ql-editor); clear it; paste
+`https://example.com/keypipe-verify` and a line break (Slack makes it a link) and `確認です `;
+press Slack's @ button ("メンバーをメンションする"), paste `$SLACK_HANDLE`, accept the suggestion
+with Tab; paste ` よろしくお願いします`; copy the draft; put the caret before ` よろしくお願いします`
+(mid-text, where Opt+@ types its `¥`); press Opt+@; wait for the log line `keypipe hud alt+@`;
+copy the draft again. Return is never pressed and nothing is sent.
 
 - Every key is preceded by `ax check` (Chrome in front and the composer focused), and the click by
   a check that Chrome is in front. Otherwise the run exits 3 or 1 and sends nothing. Keep these
@@ -106,12 +118,14 @@ default 3), `FIRE_WAIT` (half seconds for the fire, default 40), `TEXT_HEAD`, `T
 Each run writes `~/.local/state/keypipe/verify-slack-mention/evidence/<YYYYmmdd-HHMMSS>/`:
 `before.texty.json` / `after.texty.json` (Slack's model of the draft), `before.value` /
 `after.value` (the AXValue keypipe reads), `before.ax` / `after.ax` (composer subtree),
-`keypipe.log` (the daemon's lines for this fire, with slack-paste's stderr on a failure),
+`keypipe.log` (the daemon's lines for this fire, with slack-tidy's stderr on a failure),
 `clipboard.after-fire` (every pasteboard type right after the fire), `clipboard.before`,
 `result.txt`.
 
-PASS needs all of: at least one mention in `before.texty.json` (else the journey did not set up,
-a FAIL), `keypipe hud alt+@ ok` in the log, and the same mention ids after.
+PASS needs all of: at least one mention and one link in `before.texty.json` (else the journey
+did not set up, a FAIL), `keypipe hud alt+@ ok` in the log, the same mention ids and link URLs
+after, no `¥` or `“` in `after.texty.json`, and the same text without spaces, line breaks and
+punctuation in `before.value` and `after.value`. On 2026-12-01 with this drive: 5 PASS in a row.
 
 ## Cleanup
 

@@ -66,6 +66,11 @@ doctor() {
 texty() { keys 'keystroke "a" using command down'; keys 'keystroke "c" using command down' 0.6; keys 'key code 124'; "$bin/pb" texty >"$1" || echo '{}' >"$1"; }
 mentions() { grep -o '"slackmention":{"id":"[^"]*"' "$1" | wc -l | tr -d ' '; }
 ids() { grep -o '"slackmention":{"id":"[^"]*"' "$1" | cut -d'"' -f6 | tr '\n' ' '; }
+links() { grep -o '"slackslug":{"id":"[^"]*"' "$1" | cut -d'"' -f6 | tr '\n' ' '; }
+# The character Opt+@ itself types into Chrome (¥ with ATOK, “ with ABC) must not survive the tidy.
+typed() { grep -c -E '¥|“' "$1"; }
+# The text without spaces, line breaks and punctuation: the tidy may only add those.
+words() { perl -CSD -Mutf8 -0777 -pe 's/[\s、。，．,.!！?？]//g' "$1"; }
 
 run() {
   doctor >/dev/null || { doctor; die "doctor"; }
@@ -81,7 +86,8 @@ run() {
   "$bin/ax" focus >/dev/null || die "could not focus the Slack composer in the front Chrome window"
   keys 'keystroke "a" using command down'
   keys 'key code 51'                                  # delete: start from an empty draft
-  paste "${TEXT_HEAD:-確認です }"
+  paste "${TEXT_HEAD:-https://example.com/keypipe-verify
+確認です }"
   press "メンバーをメンションする" 1                  # Slack's @ button: inserts @ and opens the picker
   paste "$SLACK_HANDLE" "${COMPLETE_WAIT:-3}"
   keys 'key code 48' 1                                # Tab accepts the suggestion; Return is never sent
@@ -89,6 +95,10 @@ run() {
   "$bin/ax" dump >"$out/before.ax"; "$bin/ax" value >"$out/before.value"
   texty "$out/before.texty.json"
   n0=$(mentions "$out/before.texty.json")
+  # Why: the hotkey types a character at the caret; mid-text is where a trailing strip misses it.
+  local back; back=$(printf %s "${TEXT_TAIL:- よろしくお願いします}" | wc -m | tr -d ' ')
+  keys 'key code 125 using command down'
+  for _ in $(seq 1 "$back"); do keys 'key code 123' 0.03; done
   mark=$(wc -l <"$log")
   keys 'keystroke "@" using option down'
   for _ in $(seq 1 ${FIRE_WAIT:-40}); do tail -n +"$((mark + 1))" "$log" | grep -q '^keypipe hud alt+@' && break; sleep 0.5; done
@@ -101,6 +111,8 @@ run() {
   n1=$(mentions "$out/after.texty.json")
   {
     echo "mentions before=$n0 [$(ids "$out/before.texty.json")] after=$n1 [$(ids "$out/after.texty.json")]"
+    echo "links before=[$(links "$out/before.texty.json")] after=[$(links "$out/after.texty.json")]"
+    echo "typed key left after=$(typed "$out/after.texty.json")"
     grep -q '^keypipe hud alt+@ ok' "$out/keypipe.log" && echo "fire ok" || echo "fire NOT ok"
     cmp -s "$out/before.value" "$out/after.value" && echo "text unchanged" || echo "text changed"
   } >"$out/result.txt"
@@ -109,7 +121,11 @@ run() {
   [ "$n0" -ge 1 ] || die "the draft had no mention node before the fire; the journey did not set up"
   grep -q '^keypipe hud alt+@ ok' "$out/keypipe.log" || die "tidy-slack did not finish ok (see $out/keypipe.log)"
   [ "$(ids "$out/before.texty.json")" = "$(ids "$out/after.texty.json")" ] || die "mentions went from [$(ids "$out/before.texty.json")] to [$(ids "$out/after.texty.json")]"
-  echo "PASS mention kept"
+  [ -n "$(links "$out/before.texty.json")" ] || die "the draft had no link before the fire; the journey did not set up"
+  [ "$(links "$out/before.texty.json")" = "$(links "$out/after.texty.json")" ] || die "links went from [$(links "$out/before.texty.json")] to [$(links "$out/after.texty.json")]"
+  [ "$(typed "$out/after.texty.json")" = 0 ] || die "the character Opt+@ typed is still in the draft"
+  [ "$(words "$out/before.value")" = "$(words "$out/after.value")" ] || die "the tidy changed words: $(words "$out/before.value") -> $(words "$out/after.value")"
+  echo "PASS mention, link and words kept, typed key gone"
 }
 
 clean() {
