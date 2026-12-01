@@ -6,8 +6,9 @@
 // Slack's slack/texty ops (plain text elsewhere); swap every part that is not prose (an op with
 // attributes such as a mention or link, an embed such as an emoji, a URL) for a marker ⟦n⟧; run
 // the command on that text; put the parts back where the markers are; clear the field and paste
-// the result with slack/texty. Exit 1, leaving the draft as it was: the command failed, or a
-// marker is missing, repeated or out of order (the tidied text is then on the clipboard).
+// the result with slack/texty. Exit 1, leaving the draft as it was: the command failed, it changed
+// more than punctuation, spaces and added line breaks, or a marker is missing, repeated or out of
+// order (the tidied text is then on the clipboard).
 ObjC.import('AppKit');
 ObjC.import('Foundation');
 ObjC.import('stdlib');
@@ -111,6 +112,45 @@ function rebuild(tidied, parts) {
   if (at < tidied.length) ops.push({ insert: tidied.slice(at) });
   return ops;
 }
+// Why the tidy changed words, or '' when it only added punctuation, spaces and line breaks. Why
+// check: the prompt forbids other edits, but the LLM still dropped a sentence (確認です) in 2 of
+// 5 runs and a line break after a link in 1 (2026-12-01).
+const FILLER = /[\s、。，．,.!！?？]/;
+function changedWords(input, output) {
+  const words = (s) => Array.from(s).filter((c) => c === '\n' || !FILLER.test(c));
+  const a = words(input), b = words(output);
+  let j = 0;
+  for (const c of a) {
+    if (c === '\n') { if (b[j] === '\n') j++; else return 'a line break is gone'; continue; }
+    while (b[j] === '\n') j++;
+    if (b[j] !== c) return 'the words changed near ' + JSON.stringify(c);
+    j++;
+  }
+  while (b[j] === '\n') j++;
+  return j < b.length ? 'words were added' : '';
+}
+// Puts back the original line breaks the tidy dropped, when the words are the same. Why: the LLM
+// joined a link marker and the next line in 1 of 5 runs despite the prompt (2026-12-01).
+function restoreBreaks(input, output) {
+  const isWord = (c) => c !== '\n' && !FILLER.test(c);
+  const out = Array.from(output);
+  let j = 0;
+  for (const c of Array.from(input)) {
+    if (c === '\n') {
+      let k = j;
+      while (k < out.length && !isWord(out[k]) && out[k] !== '\n') k++;
+      if (out[k] === '\n') { j = k + 1; continue; }
+      out.splice(k, 0, '\n');
+      j = k + 1;
+      continue;
+    }
+    if (!isWord(c)) continue;
+    while (j < out.length && !isWord(out[j])) j++;
+    if (out[j] !== c) return output;
+    j++;
+  }
+  return out.join('');
+}
 function plainOf(ops) { return ops.map((o) => (typeof o.insert === 'string' ? o.insert : '')).join(''); }
 
 function selfTest() {
@@ -130,6 +170,13 @@ function selfTest() {
   eq(rebuild('⟦0⟧確認です。⟦1⟧⟦2⟧', s.parts), null, 'missing');
   eq(rebuild('⟦0⟧⟦1⟧⟦1⟧⟦2⟧⟦3⟧', s.parts), null, 'repeated');
   eq(plainOf([link, { insert: 'a' }, emoji]), 'x.com/1a', 'plain');
+  eq(changedWords('⟦0⟧\n確認です ⟦1⟧ よろしく', '⟦0⟧\n確認です、⟦1⟧、\nよろしく。'), '', 'only punctuation');
+  eq(changedWords('⟦0⟧\n確認です ⟦1⟧', '⟦0⟧\n⟦1⟧、'), 'the words changed near "確"', 'dropped words');
+  eq(changedWords('⟦0⟧\n確認', '⟦0⟧確認'), 'a line break is gone', 'dropped line break');
+  eq(changedWords('確認', '確認です'), 'words were added', 'added words');
+  eq(restoreBreaks('⟦0⟧\n確認です ⟦1⟧', '⟦0⟧確認です、⟦1⟧。'), '⟦0⟧\n確認です、⟦1⟧。', 'break back');
+  eq(restoreBreaks('a。\nb', 'a。\nb'), 'a。\nb', 'break kept');
+  eq(restoreBreaks('a\nb', 'x b'), 'x b', 'words differ');
   return 'slack-tidy self-test ok';
 }
 
@@ -177,9 +224,14 @@ function run(argv) {
   if (!ops) ops = [{ insert: plain.isNil() ? '' : plain.js }];
   const { text, parts } = split(ops);
   if (!text.trim()) fail('slack-tidy: the field is empty');
-  const tidied = runCommand(argv.join(' '), text);
-  const result = rebuild(tidied, parts);
+  const tidied = restoreBreaks(text, runCommand(argv.join(' '), text));
+  const changed = changedWords(text, tidied);
+  const result = changed ? null : rebuild(tidied, parts);
   pb.clearContents;
+  if (changed) {
+    pb.setStringForType($(tidied), $(PLAIN));
+    fail('slack-tidy: the tidy did more than punctuation (' + changed + '); the draft is left as it was, the tidied text is on the clipboard');
+  }
   if (!result) {
     pb.setStringForType($(tidied), $(PLAIN));
     fail('slack-tidy: the tidy moved or dropped a marker ⟦n⟧; the draft is left as it was, the tidied text is on the clipboard');

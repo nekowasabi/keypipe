@@ -20,8 +20,12 @@ command `~/.config/keypipe/tidy.sh` (an LLM tidy of stdin). The script:
 4. Runs the tidy command on that text, puts the parts back at the markers, empties the field and
    pastes the result with `slack/texty`. Pasting over a selection that starts with a link dropped
    the prose (2026-12-01); pasting into the emptied field did not.
-5. If a marker is missing, repeated or out of order, or the command fails, it pastes nothing, leaves
-   the draft as it was and exits 1 (keypipe shows the reason).
+5. Before the rebuild, it puts back an original line break the LLM dropped (the words around it
+   must match), then compares the text without spaces, line breaks and punctuation: the tidy may
+   only add those. The LLM dropped a sentence in 2 of 5 runs and a line break in 1 (2026-12-01).
+6. If the words changed, a marker is missing, repeated or out of order, or the command fails, it
+   pastes nothing, leaves the draft as it was, puts the tidied text on the clipboard and exits 1
+   (keypipe shows the reason).
 
 `shell/slack-tidy.js --self-test` checks the split, the rebuild and the clipboard format without keys.
 
@@ -86,10 +90,12 @@ done
 The tidy is an LLM call, so one PASS proves little: the proof is 5 PASS in a row.
 
 Steps of one run: open the self DM and bring Chrome to the front; click the composer (found
-through Accessibility: an AXTextArea with class ql-editor); clear it; paste `確認です `; press
-Slack's @ button ("メンバーをメンションする"), paste `$SLACK_HANDLE`, accept the suggestion with
-Tab; paste ` よろしくお願いします`; copy the draft; press Opt+@; wait for the log line
-`keypipe hud alt+@`; copy the draft again. Return is never pressed and nothing is sent.
+through Accessibility: an AXTextArea with class ql-editor); clear it; paste
+`https://example.com/keypipe-verify` and a line break (Slack makes it a link) and `確認です `;
+press Slack's @ button ("メンバーをメンションする"), paste `$SLACK_HANDLE`, accept the suggestion
+with Tab; paste ` よろしくお願いします`; copy the draft; put the caret before ` よろしくお願いします`
+(mid-text, where Opt+@ types its `¥`); press Opt+@; wait for the log line `keypipe hud alt+@`;
+copy the draft again. Return is never pressed and nothing is sent.
 
 - Every key is preceded by `ax check` (Chrome in front and the composer focused), and the click by
   a check that Chrome is in front. Otherwise the run exits 3 or 1 and sends nothing. Keep these
@@ -116,8 +122,10 @@ Each run writes `~/.local/state/keypipe/verify-slack-mention/evidence/<YYYYmmdd-
 `clipboard.after-fire` (every pasteboard type right after the fire), `clipboard.before`,
 `result.txt`.
 
-PASS needs all of: at least one mention in `before.texty.json` (else the journey did not set up,
-a FAIL), `keypipe hud alt+@ ok` in the log, and the same mention ids after.
+PASS needs all of: at least one mention and one link in `before.texty.json` (else the journey
+did not set up, a FAIL), `keypipe hud alt+@ ok` in the log, the same mention ids and link URLs
+after, no `¥` or `“` in `after.texty.json`, and the same text without spaces, line breaks and
+punctuation in `before.value` and `after.value`. On 2026-12-01 with this drive: 5 PASS in a row.
 
 ## Cleanup
 
