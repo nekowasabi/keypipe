@@ -15,8 +15,9 @@ ObjC.import('stdlib');
 
 const CUSTOM = 'org.chromium.web-custom-data';
 const PLAIN = 'public.utf8-plain-text';
-// What Opt+@ types into Chrome itself: ¥ with ATOK, “ with the ABC layout (2026-12-01).
-const TYPED = ['¥', '“'];
+// What Opt+@ types into Chrome itself: ¥ with ATOK, “ with the ABC layout (2026-12-01), ” with the
+// ABC layout on 2026-12-03 (the tidy then dropped it and the word check refused the draft).
+const TYPED = ['¥', '“', '”'];
 const URL_RE = /https?:\/\/[^\s<>"「」、。]+/g;
 
 function fail(msg) {
