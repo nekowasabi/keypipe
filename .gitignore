@@ -7,6 +7,7 @@ DerivedData/
 *.o
 *.d
 .verify-evidence/
+.audit/
 .ooda/
 [Bb]in/
 [Oo]bj/
