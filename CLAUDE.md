@@ -16,7 +16,7 @@ gets repeated must move up to a check in the same change. Drop a row once the mi
 | Run the formatter only through `make lint`; scripts do not look for swift-format themselves | `Makefile` `FORMAT`, R1c and V7a call `make lint` | 28de2bc, 8630c35 |
 | Checks run the binary or `swift test`; never grep Sources for type or function names | V4a/V5a/V5d were deleted; review only | da918df, 8d3bd48 |
 | Backticked `camelCase` and `Type.member` in README and SKILL.md must exist in Sources or Tests | `make check-docs` (`scripts/check-doc-symbols.sh`) | 722248c, 9041e36, `Sink.allCases` |
-| Exit codes and `blocked` reasons: change README.md, README.ja.md and the design doc in the same commit as the code | review only; not generated yet | 285184d, 0017de2, 5d3045d |
+| Exit codes and `blocked` reasons in README.md, README.ja.md and docs/design/context-rules.md match `Ending` and `FireResult.Gate` | `ContractDocTests` | 285184d, 0017de2, 5d3045d |
 | Delete code no product path calls instead of keeping it for tests | `SourceCheckTests` (`Tests/keypipeTests/SourceCheck.swift`) | 5d3045d (`hasSlowTerm`), 8d3bd48 (`select`, `matches`), b5f17fc |
 
 Exceptions to `check-docs` go on the line as

@@ -85,7 +85,7 @@ macOS 向けの設計案。
 パネルを閉じている間は、既存の文字入力、ホットキー、端末、音声の挙動を変えない。
 
 - 通常の文字入力は同時に末尾一致した中で最長のトリガーを選び、ホットキーはキーの組合せで一致する。
-  同じトリガーなら設定順で最初に `when` を満たすものが選ばれる（[文字の照合](../../Sources/keypipe/Trigger.swift#L71-L108)、[候補の決定](../../Sources/keypipe/Engine.swift#L267-L284)）。
+  同じトリガーなら設定順で最初に `when` を満たすものが選ばれる（[文字の照合](../../Sources/keypipe/Trigger.swift#L71-L108)、[候補の決定](../../Sources/keypipe/Engine.swift#L272-L289)）。
 - `--triggers` は文字列トリガーの重複を除くため、ホットキーや条件違いを含む一覧の元データにはできない（[main.swift](../../Sources/keypipe/main.swift#L101-L108)）。
 - `--line` の標準入力からはトリガーが除かれており（[zsh](../../shell/keypipe.zsh)）、keypipe が仮想欄でのみ末尾にトリガーを補う（[main.swift](../../Sources/keypipe/main.swift#L128-L133)）。
   `--line` の `focus: any` は空入力になる。
@@ -113,7 +113,7 @@ macOS 向けの設計案。
    照合には `Snapshot.isStillFront` と `sameField` を使い（[Sinks.swift](../../Sources/keypipe/Sinks.swift#L47-L57)）、欄の識別子は取得ごとに変わるため[実際の要素を比較](../../Sources/keypipe/MacDesktop.swift#L150-L153)する。
    復帰できない、別欄に移った、照合できない場合は中止する。
    復帰後は同じ直列キューで世代と対象を再確認し、そのスナップショットで実行を始める。
-5. 実行は既存 `Engine.fire` に選択専用の入力モードを足し（[Engine.swift](../../Sources/keypipe/Engine.swift#L216-L317)）、選んだ行だけを候補にする。
+5. 実行は既存 `Engine.fire` に選択専用の入力モードを足し（[Engine.swift](../../Sources/keypipe/Engine.swift#L221-L321)）、選んだ行だけを候補にする。
    同じトリガーの別ルールには切り替えない。
    元アプリ側の IME 変換中、パスワード欄、`deny` 一致、`when` 不一致、読取不能、低速な URL 読取中の前面変更があれば本文を読まずに停止する。
 6. トリガーを実際に打っていないので、URL 取得後も含めて `waitForTrigger`、末尾確認、`Backspace` 送信を行わない。
@@ -122,7 +122,7 @@ macOS 向けの設計案。
    確定前なら取り消せる。
    開始済みの処理は取り消せない。
 
-[実行結果 `FireResult`](../../Sources/keypipe/Engine.swift#L134-L153) に応じて知らせる。
+[実行結果 `FireResult`](../../Sources/keypipe/Engine.swift#L134-L151) に応じて知らせる。
 `replaced` と `delivered` は完了、`started` は開始だけを示す。
 `failed` では失敗した段階を知らせる。
 `blocked`、`noMatch`、`unreadable`、`noInput` では、実行を止めた理由を示して終了する。

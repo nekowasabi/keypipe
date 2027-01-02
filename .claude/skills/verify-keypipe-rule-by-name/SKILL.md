@@ -111,5 +111,3 @@ Make each scratch edit in the real code, run check.sh, see the named property FA
 - Move the sync commit forward only after confirming that the Spec table and the oracle still
   describe the code at the new commit. If any file in the Coverage table changed after the sync
   commit, reread its part before trusting a PASS.
-- A change to an exit code or to S5 updates README.md, README.ja.md and
-  docs/design/context-rules.md in the same commit (CLAUDE.md rule table).

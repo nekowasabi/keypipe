@@ -15,7 +15,7 @@ private func emit(_ line: String) {
 let invocation: Invocation
 do { invocation = try Invocation.parse(Array(CommandLine.arguments.dropFirst())) } catch {
     fputs("keypipe: \(error)\n\(usage)\n", stderr)
-    exit(2)
+    finish(.badArgument)
 }
 
 let givenConfig: String?
@@ -23,7 +23,7 @@ let command: Command
 switch invocation {
 case .help:
     emit(usage)
-    exit(0)
+    finish(.done)
 case .job:
     runJobProcess()
 case .probe:
@@ -45,7 +45,7 @@ case .probe:
     let data = try! JSONSerialization.data(
         withJSONObject: probe, options: [.sortedKeys, .withoutEscapingSlashes])
     emit(String(decoding: data, as: UTF8.self))
-    exit(0)
+    finish(.done)
 case .selectionContext:
     // selection-prompt.sh calls this between its Cmd+C and putting the old clipboard back.
     // Why exit 0 with nothing printed on any failure: the context is extra, the selection still goes.
@@ -58,7 +58,7 @@ case .selectionContext:
             })
         if !context.isEmpty { emit(context) }
     #endif
-    exit(0)
+    finish(.done)
 case .configured(let config, let parsed):
     givenConfig = config
     command = parsed
@@ -91,7 +91,7 @@ do {
             "keypipe: no --config given; copy config.example.json to \(defaultConfigFile)\n", stderr
         )
     }
-    exit(1)
+    finish(.badConfig)
 }
 
 let spawnJob: (Job) -> Bool = {
@@ -104,7 +104,7 @@ case .triggers:
     for rule in loaded.rules {
         if case .text(let text) = rule.trigger, seen.insert(text).inserted { emit(text) }
     }
-    exit(0)
+    finish(.done)
 case .bridge(let target, let givenApp, let report):
     // The zsh widget's bridge (--line) and voice-switch's call by name (--rule): stdin is the line
     // without the trigger, stdout the new line.
@@ -114,7 +114,7 @@ case .bridge(let target, let givenApp, let report):
     case .rule(let name):
         guard let index = loaded.rules.firstIndex(where: { $0.name == name }) else {
             fputs("keypipe: no rule named \(name)\n", stderr)
-            exit(2)
+            finish(.unknownRule)
         }
         named = index
         trigger = loaded.rules[index].trigger
@@ -143,11 +143,11 @@ case .bridge(let target, let givenApp, let report):
     // the zsh widget's contract byte for byte: the line on stdout, exit 0 on a hit, 2 otherwise.
     if report {
         FileHandle.standardOutput.write(Data((result.reportJSON + "\n").utf8))
-        exit(0)
+        finish(.reported)
     }
-    guard result.isHit else { exit(2) }
+    guard result.isHit else { finish(.nothingRan) }
     FileHandle.standardOutput.write(Data((desktop.line ?? input).utf8))
-    exit(0)
+    finish(.matched)
 case .smoke(_, let keys, let hotkey):
     var engine = Engine(
         config: loaded, desktop: fake, shell: runShell, emit: emit, background: spawnJob)
@@ -158,7 +158,7 @@ case .smoke(_, let keys, let hotkey):
     if let hotkey { engine.hotkey(hotkey) }
     emit("keypipe smoke-feed hits \(engine.hits)")
     emit("keypipe field \(jsonString(fake.fieldText))")
-    exit(engine.hits > 0 ? 0 : 2)
+    finish(engine.hits > 0 ? .matched : .nothingRan)
 case .feedStdin:
     var engine = Engine(
         config: loaded, desktop: fake, shell: runShell, emit: emit, background: spawnJob)
@@ -170,7 +170,7 @@ case .feedStdin:
         }
     }
     emit("keypipe field \(jsonString(fake.fieldText))")
-    exit(0)
+    finish(.done)
 case .daemon:
     #if os(macOS)
         guard MacDesktop.trusted(prompt: true) else {

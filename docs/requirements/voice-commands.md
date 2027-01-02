@@ -204,7 +204,7 @@ GitHub でその PR の先頭コミットに対応する許可済みの失敗実
 [llm]: ../../shell/llm.sh#L1-L30
 [main]: ../../Sources/keypipe/main.swift#L111-L150
 [config]: ../../Sources/keypipe/Config.swift#L229-L246
-[engine]: ../../Sources/keypipe/Engine.swift#L321-L361
+[engine]: ../../Sources/keypipe/Engine.swift#L325-L365
 [readme]: ../../README.ja.md#L288-L343
 [linedesktop]: ../../Sources/keypipe/LineDesktop.swift#L1-L30
 [shell]: ../../Sources/keypipe/Shell.swift#L66-L80

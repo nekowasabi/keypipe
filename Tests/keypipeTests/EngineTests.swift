@@ -303,7 +303,7 @@ final class EngineTests: XCTestCase {
                 })
             let result = engine.fire(rule: 0, input: "note")
             if denied {
-                XCTAssertEqual(result, .blocked("deny"))
+                XCTAssertEqual(result, .blocked(.deny))
                 XCTAssertEqual(jobs, [])
             } else {
                 XCTAssertEqual(result, .started(rule: 0))
@@ -541,8 +541,8 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(fire([replace], FakeDesktop(focus: .nothing)), .noMatch)
         XCTAssertEqual(
             fire([replace], FakeDesktop(focus: .composing, fieldText: "hi@@@")),
-            .blocked("composing"))
-        XCTAssertEqual(fire([replace], FakeDesktop(focus: .terminal)), .blocked("terminal"))
+            .blocked(.composing))
+        XCTAssertEqual(fire([replace], FakeDesktop(focus: .terminal)), .blocked(.terminal))
         XCTAssertEqual(
             fire([replace], FakeDesktop(focus: .text, fieldText: "hi@@@")) { _, _, _, _ in
                 .exited(2, stdout: "")
