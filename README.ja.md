@@ -388,7 +388,9 @@ cmd のどれかが押されていればホットキー、それ以外は文字�
   `--rule`、macOS の
   デーモンループ。`--help` は使い方を出します。知らない引数や、2 つのモードの
   同時指定（`--triggers --feed-stdin`）は使い方を出して終了コード 2 で止まり、
-  デーモンの起動も片方だけの実行もしません。
+  デーモンの起動も片方だけの実行もしません。`--smoke-feed` も `--feed-stdin` も無い
+  `--context` や、書式の誤った `--smoke-hotkey` も同じです。
+- `Sources/keypipe/Invocation.swift`: コマンドラインを解析する唯一の場所。
 - `Sources/keypipe/Config.swift`: 唯一の JSON 境界。理由付きで拒否する
   `loadConfig(data:)`。
 - `Sources/keypipe/Context.swift`: `Focus`、`Field`、`Snapshot` とルールの判定

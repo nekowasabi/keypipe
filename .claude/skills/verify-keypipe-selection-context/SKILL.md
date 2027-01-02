@@ -121,7 +121,7 @@ the next change (I5) follows.
 
 1. Put the typed read where the clipboard is read today (selection-prompt.sh, `old=` and
    `selection=`); it can be a `keypipe` mode or an `osascript -l JavaScript` helper. A new mode goes
-   into `modes` in the single parse in `Sources/keypipe/main.swift` (CLAUDE.md rule table). The
+   into the `Flag` table in `Sources/keypipe/Invocation.swift`. The
    Accessibility link search (F7) needs AX calls, so it belongs in keypipe (MacDesktop.swift)
    rather than a script; `probe-ax.swift` is the working reference.
 2. Add a real-code stage to check.sh in the style of verify-keypipe-failure-report: stub

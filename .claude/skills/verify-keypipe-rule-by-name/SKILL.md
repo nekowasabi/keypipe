@@ -1,6 +1,6 @@
 ---
 name: verify-keypipe-rule-by-name
-description: Bounded-exhaustive check of `keypipe --rule NAME` (call one rule by its name, as voice-switch does) and the command-line parse it joins, by running the real binary over every argv up to 3-4 tokens and every config of up to 2-3 rules. Covers the argv contract (exit 2 before the config), unique rule names, selection by name only (never by label), deny/when gates, stdin as KEYPIPE_INPUT for text and hotkey rules in both focus modes, and background jobs. Use when implementing --rule, after touching the parse in Sources/keypipe/main.swift, the name/label keys in Sources/keypipe/Config.swift, the candidate filter and gates in Engine.fire or the input choice in runAfterBusy (Sources/keypipe/Engine.swift); or before claiming voice-switch can call a keypipe rule by name.
+description: Bounded-exhaustive check of `keypipe --rule NAME` (call one rule by its name, as voice-switch does) and the command-line parse it joins, by running the real binary over every argv up to 3-4 tokens and every config of up to 2-3 rules. Covers the argv contract (exit 2 before the config), unique rule names, selection by name only (never by label), deny/when gates, stdin as KEYPIPE_INPUT for text and hotkey rules in both focus modes, and background jobs. Use when implementing --rule, after touching the parse in Sources/keypipe/Invocation.swift, the name/label keys in Sources/keypipe/Config.swift, the candidate filter and gates in Engine.fire or the input choice in runAfterBusy (Sources/keypipe/Engine.swift); or before claiming voice-switch can call a keypipe rule by name.
 ---
 
 # verify-keypipe-rule-by-name
@@ -43,7 +43,7 @@ bash .claude/skills/verify-keypipe-rule-by-name/check.sh            # exit 0 = e
 DEEP=1 bash .claude/skills/verify-keypipe-rule-by-name/check.sh     # 4-token argv, 3-rule configs; ~10x the runs
 ```
 
-check.sh is manual. `make check` runs only the in-process half: `EngineTests`
+check.sh is manual. `make check` runs `InvocationTests` (S1-S3, S5) and `EngineTests`
 testFireRuleRunsOnlyThatRuleWithTheCallersInputInEveryFocus (S6, S8) and
 testFireRuleStopsAtDenyAndHandsTheInputToABackgroundJob (S7, S9).
 
@@ -86,7 +86,7 @@ Make each scratch edit in the real code, run check.sh, see the named property FA
 | Scratch edit | Must fail |
 |--------------|-----------|
 | Drop the duplicate-name check in Config.swift | P2 |
-| Leave `--rule` out of `modes` in main.swift (`--rule g --line g` gets through) | P1 |
+| Give `--rule` the role `.global` in Invocation.swift (`--rule g --line g` gets through) | P1 |
 | Keep `--app`/`--report` limited to `--line` | P1 (and P4) |
 | Pick the rule by `label` as well as `name` | P3 |
 | Run the first rule with the same trigger instead of the named one | P3 |
@@ -98,7 +98,7 @@ Make each scratch edit in the real code, run check.sh, see the named property FA
 
 | Check | Code it describes |
 |-------|-------------------|
-| P1 | Sources/keypipe/main.swift: the single parse closure (`takesValue`, `alone`, the modifier loop, the empty-value checks, `modes`) |
+| P1 | Sources/keypipe/Invocation.swift: `Invocation.parse` and the `Flag` table |
 | P2 | Sources/keypipe/Config.swift: the rule keys list, the `name`/`label` reads, and the duplicate-name loop after the rules are built |
 | P3 | main.swift: the `--rule` branch (the one name lookup, `firstIndex`); Sources/keypipe/Engine.swift: fire(rule:input:), which runs only that index |
 | P4 | Engine.swift: the gates in `Engine.fire` (deny loop, `when` evaluation), shared by both entry points |

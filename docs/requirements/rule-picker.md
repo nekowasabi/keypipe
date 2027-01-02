@@ -86,8 +86,8 @@ macOS 向けの設計案。
 
 - 通常の文字入力は同時に末尾一致した中で最長のトリガーを選び、ホットキーはキーの組合せで一致する。
   同じトリガーなら設定順で最初に `when` を満たすものが選ばれる（[文字の照合](../../Sources/keypipe/Trigger.swift#L71-L108)、[候補の決定](../../Sources/keypipe/Engine.swift#L267-L284)）。
-- `--triggers` は文字列トリガーの重複を除くため、ホットキーや条件違いを含む一覧の元データにはできない（[main.swift](../../Sources/keypipe/main.swift#L153-L159)）。
-- `--line` の標準入力からはトリガーが除かれており（[zsh](../../shell/keypipe.zsh)）、keypipe が仮想欄でのみ末尾にトリガーを補う（[main.swift](../../Sources/keypipe/main.swift#L180-L185)）。
+- `--triggers` は文字列トリガーの重複を除くため、ホットキーや条件違いを含む一覧の元データにはできない（[main.swift](../../Sources/keypipe/main.swift#L101-L108)）。
+- `--line` の標準入力からはトリガーが除かれており（[zsh](../../shell/keypipe.zsh)）、keypipe が仮想欄でのみ末尾にトリガーを補う（[main.swift](../../Sources/keypipe/main.swift#L128-L133)）。
   `--line` の `focus: any` は空入力になる。
   `--rule NAME` は `focus` にかかわらず標準入力を使うが、名前のないルールは呼べない。
 - [既存の音声連携](../../README.ja.md#L288-L350) は `command` から `--rule` を呼ぶか、

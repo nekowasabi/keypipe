@@ -430,7 +430,9 @@ It always exits 0 and prints nothing when there is nothing to add.
   `--rule`, and the
   macOS daemon loop. `--help` prints the usage; an unknown argument, or two
   modes at once (`--triggers --feed-stdin`), prints it and exits 2 instead of
-  starting the daemon or running only one of them.
+  starting the daemon or running only one of them. So do `--context` without
+  `--smoke-feed` or `--feed-stdin` and a malformed `--smoke-hotkey`.
+- `Sources/keypipe/Invocation.swift`: the one parse of the command line.
 - `Sources/keypipe/Config.swift`: the only JSON boundary, `loadConfig(data:)`
   with reason-specific rejections.
 - `Sources/keypipe/Context.swift`: `Focus`, `Field`, `Snapshot`, and the
