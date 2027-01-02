@@ -1,6 +1,6 @@
 ---
 name: verify-keypipe-trigger
-description: Exhaustively verify keypipe's @@@ firing contract (TriggerMatcher.feed plus the Engine.key reset loop) over every keystroke sequence up to a bound, and track the MVP goal "start in background, type @@@, see a notification". Use after touching Sources/keypipe/Trigger.swift, Engine.key/hotkey in Sources/keypipe/Engine.swift, the --smoke-feed branch in main.swift, trigger limits in Config.swift, or before claiming the @@@ goal works. Also lists the planned formal checks for the extension design (docs/design/extension-architecture.md) so an implementer knows what each PR must make pass.
+description: Exhaustively verify keypipe's @@@ firing contract (TriggerMatcher.feed, which clears its buffer on a hit, and Engine.key) over every keystroke sequence up to a bound, and track the MVP goal "start in background, type @@@, see a notification". Use after touching Sources/keypipe/Trigger.swift, Engine.key/hotkey in Sources/keypipe/Engine.swift, the --smoke-feed branch in main.swift, trigger limits in Config.swift, or before claiming the @@@ goal works. Also lists the planned formal checks for the extension design (docs/design/extension-architecture.md) so an implementer knows what each PR must make pass.
 ---
 
 # verify-keypipe-trigger
@@ -34,9 +34,9 @@ an independent spec (a run counter, no strings, no `hasSuffix`).
 Bounds and assumptions:
 
 - In-process (`Tests/keypipeTests/TriggerExhaustiveTests.swift`): every sequence
-  over `@`, `a`, `\n`, `U+0301` (lone combining mark) up to length 8, with
-  `maxBuffer` 3, 4 and 64; with and without reset after a hit. Plus every prefix
-  length 0..192 before `a@@@` at the default buffer.
+  over `@`, `a`, `\n`, `U+0301` (lone combining mark) up to length 8, through
+  `TriggerMatcher.feed` with `maxBuffer` 3 and 4 and through `Engine.key` with the
+  default buffer. Plus every prefix length 0..192 before `a@@@` at the default buffer.
 - Through the binary (`--smoke-feed`, so the real `Engine.key` loop): every
   sequence over `@`, `a` up to length 7 (254 inputs). The config is one rule
   `{"trigger":"@@@"}` with the default `when` (`focus: any`), so rule selection
@@ -44,11 +44,9 @@ Bounds and assumptions:
   verifies.
 - One rule (`@@@`). Multiple overlapping triggers are not covered. `{@@, @@@}`
   makes `@@@` unreachable, which README documents as the streaming caveat.
-- Hotkeys are not covered: `Engine.hotkey` resets the matcher on every chord
-  (`Engine.swift:131-135`), so a chord typed between `@@` and `@` breaks the
-  run. No sequence in the sweep contains a chord.
-- The in-process test mirrors `Engine.key` (`Engine.swift:123-127`). The binary
-  pass is what ties the check to the real loop.
+- Hotkeys are not covered: `Engine.hotkey` resets the matcher on every chord,
+  so a chord typed between `@@` and `@` breaks the run. No sequence in the sweep
+  contains a chord.
 
 ## Run it
 
@@ -65,15 +63,13 @@ mean G3 holds. `verify-keypipe` V7b also runs these tests via `swift test`.
 ## Reading a failure
 
 A failure prints the keys, where it fired, and where the spec says it should:
-`maxBuffer 64, keys [U+0301 ... @ @ @ \n]: hit at [6, 7], want [6]` reads "after
-the newline it fired a second time without a new @@@".
+`keys [... @ @ @ @]: fired at [6, 7], want [6]` reads "the fourth @ fired a
+second time without a new @@@".
 
 - Real bug: the change altered `Trigger.swift` or `Engine.key` and the spec in
   the test still describes the intended behavior. Fix the code, not the test.
-- Modeling error: the binary sweep passes but the in-process test fails, or the
-  reverse. Diff the mirror loop in `actualFires` against `Engine.swift:123-127`.
 - Intended change (for example a new reset rule or a multi-rule priority):
-  change `expectedFiresWithReset` / `expectedFiresWithoutReset` and
+  change `expectedFires` and
   `expected_hits` in `check.sh` together, show the old check failing on the new
   code first, then update this file.
 
@@ -83,22 +79,23 @@ Each scratch break was caught, then reverted:
 
 | Break | Caught by | When |
 | --- | --- | --- |
-| Remove `matcher.reset()` in `Engine.key` (was `feedAndRun`) | binary sweep: `@@@@` fired 2 times, want 1 | 2026-11-01 at `b48baf6`, re-proven after the description update |
+| Remove `matcher.reset()` in `Engine.key` (was feedAndRun) | binary sweep: `@@@@` fired 2 times, want 1 | 2026-11-01 at `b48baf6`, re-proven after the description update |
+| Remove `reset()` in `TriggerMatcher.feed` | `testEngineFiresOncePerAtAtAt`: `... @ @ @ @` fired at [6, 7], want [6] | 2027-01-02 |
 | Trim by `removeAll()` when `chars.count >= maxBuffer` | prefix test: prefix length 60, final `@@@` did not fire | original |
 | `hasSuffix` replaced by `contains` in `feed` | exhaustive test: `... @ @ @ \n` hit at [6, 7], want [6] | original |
 
 ## Coverage record
 
-- `Sources/keypipe/Trigger.swift`: `triggerMaxBuffer` (line 6), `TriggerMatcher.init` (70-80), `reset` (84-86), `feed` (89-99).
-- `Sources/keypipe/Engine.swift`: `Engine.key` (123-127, the reset loop), `Engine.hotkey` (131-135, resets too; not swept).
-- `Sources/keypipe/main.swift`: the `--smoke-feed` branch (96-108) that drives `Engine.key`.
-- `Sources/keypipe/Config.swift`: trigger length cap (133-134). The G4 "action type allowlist" no longer exists; the output allowlist is `parseOutput` (84-110) and is covered behaviourally by `verify-keypipe-rules` R2.
+- `Sources/keypipe/Trigger.swift`: `triggerMaxBuffer`, `TriggerMatcher.init`, `reset`, `feed` (clears the buffer on a hit).
+- `Sources/keypipe/Engine.swift`: `Engine.key`, `Engine.hotkey` (resets too; not swept).
+- `Sources/keypipe/main.swift`: the `--smoke-feed` branch that drives `Engine.key`.
+- `Sources/keypipe/Config.swift`: trigger length cap. The G4 "action type allowlist" no longer exists; the output allowlist is `parseOutput` and is covered behaviourally by `verify-keypipe-rules` R2.
 
 Sync commit: `b48baf6`. When any covered file changes after this commit, rerun
 `check.sh` and reread the lines above. Move the sync commit forward only after
-confirming the spec and line ranges still describe the code at the new commit.
+confirming the spec and the list above still describe the code at the new commit.
 
-Sync history: `f3299d2` → `b48baf6` (2026-11-01). Between them `feedAndRun`
+Sync history: `f3299d2` → `b48baf6` (2026-11-01). Between them feedAndRun
 was folded into `Engine.key` (commit 504917d) and hotkeys were added (c911d62).
 The check kept passing across that span because `--smoke-feed` followed the
 loop into `Engine.key`; only the description (line ranges, the test comment, the

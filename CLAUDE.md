@@ -18,6 +18,7 @@ gets repeated must move up to a check in the same change. Drop a row once the mi
 | Backticked `camelCase` and `Type.member` in README and SKILL.md must exist in Sources or Tests | `make check-docs` (`scripts/check-doc-symbols.sh`) | 722248c, 9041e36, `Sink.allCases` |
 | Exit codes and `blocked` reasons in README.md, README.ja.md and docs/design/context-rules.md match `Ending` and `FireResult.Gate` | `ContractDocTests` | 285184d, 0017de2, 5d3045d |
 | Delete code no product path calls instead of keeping it for tests | `SourceCheckTests` (`Tests/keypipeTests/SourceCheck.swift`) | 5d3045d (`hasSlowTerm`), 8d3bd48 (`select`, `matches`), b5f17fc |
+| A test drives the product path (`Engine.key`, `Engine.fire`, `keypipe --job`) and does not re-enact it | `TriggerMatcher.feed` clears its own buffer; `TriggerExhaustiveTests`, `ContextTests`, `EngineTests` | 722248c, 8d3bd48, b5f17fc |
 
 Exceptions to `check-docs` go on the line as
 `<!-- docsym-ok: reason, expires YYYY-MM-DD, approved-by NAME -->`.

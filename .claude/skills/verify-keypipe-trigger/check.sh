@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exhaustive @@@ firing check: in-process (TriggerExhaustiveTests) and through
-# the real binary's feedAndRun loop (--smoke-feed). Exit 0 iff both agree with the spec.
+# the real binary's Engine.key loop (--smoke-feed). Exit 0 iff both agree with the spec.
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
 

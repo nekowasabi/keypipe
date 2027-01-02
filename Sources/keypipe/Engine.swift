@@ -206,7 +206,6 @@ struct Engine {
 
     mutating func key(_ character: Character) {
         guard let text = matcher.feed(character) else { return }
-        matcher.reset()
         fire(.text(text))
     }
 

@@ -8,7 +8,6 @@ final class TriggerTests: XCTestCase {
         XCTAssertNil(matcher.feed("@"))
         XCTAssertNil(matcher.feed("@"))
         XCTAssertEqual(matcher.feed("@"), "@@@")
-        matcher.reset()
         XCTAssertEqual(matcher.buffer, "")
         XCTAssertNil(matcher.feed("@"))
         XCTAssertNil(matcher.feed("@"))
@@ -22,10 +21,9 @@ final class TriggerTests: XCTestCase {
 
     func testBufferSlidesToKeepSuffix() {
         var matcher = TriggerMatcher(triggers: ["@@@"], maxBuffer: 4)
-        var hit: String?
-        for ch in "abcdef@@@" { hit = matcher.feed(ch) }
-        XCTAssertEqual(matcher.buffer, "f@@@")
-        XCTAssertEqual(hit, "@@@")
+        for ch in "abcdef@@" { XCTAssertNil(matcher.feed(ch)) }
+        XCTAssertEqual(matcher.buffer, "ef@@")
+        XCTAssertEqual(matcher.feed("@"), "@@@")
     }
 
     func testDuplicateTriggersReturnTheString() {

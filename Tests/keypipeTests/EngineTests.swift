@@ -505,20 +505,24 @@ final class EngineTests: XCTestCase {
 
     /// P3: the job runs the parent's rules even after the file on disk changed.
     func testJobParsesTheParentsBytesNotTheFile() throws {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            .path
-        let parent = Data(
-            #"{"rules":[{"trigger":"a","output":{"shell":"first"}},{"trigger":"b","output":{"shell":"second"}}]}"#
-                .utf8)
-        try
-            #"{"rules":[{"trigger":"b","output":{"shell":"second"}},{"trigger":"a","output":{"shell":"first"}}]}"#
-            .write(toFile: path, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(atPath: path) }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appendingPathComponent("config.json").path
+        let ran = directory.appendingPathComponent("ran").path
+        let first = #"{"trigger":"a","output":{"shell":"echo first > '\#(ran)'"}}"#
+        let second = #"{"trigger":"b","output":{"shell":"echo second > '\#(ran)'"}}"#
+        let parent = Data(#"{"rules":[\#(first),\#(second)]}"#.utf8)
+        try #"{"rules":[\#(second),\#(first)]}"#.write(
+            toFile: path, atomically: true, encoding: .utf8)
         let request = JobRequest(
             config: path, configBytes: parent, job: Job(rule: 0, input: "", environment: [:]))
-        let decoded = try JSONDecoder().decode(JobRequest.self, from: JSONEncoder().encode(request))
-        XCTAssertEqual(
-            try loadConfig(data: decoded.configBytes).rules[0].output.primary, .shell("first"))
+        let run = try KeypipeRun(
+            ["--job"], stdin: String(decoding: try JSONEncoder().encode(request), as: UTF8.self),
+            env: ["XDG_STATE_HOME": directory.path, "PATH": "/bin"])
+        XCTAssertEqual(run.status, 0)
+        XCTAssertEqual(try String(contentsOfFile: ran, encoding: .utf8), "first\n")
     }
 
     func testFireReportsWhatHappened() {
