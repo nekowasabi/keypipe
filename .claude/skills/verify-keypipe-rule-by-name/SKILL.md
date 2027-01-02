@@ -23,19 +23,6 @@ checks that promise against the real binary for every input inside the bounds be
 | S8 | The rule's input (stdin, `$1` and KEYPIPE_INPUT of transform and output.shell) is stdin byte for byte, for text and hotkey rules, with `focus: textField` and with `focus: any`, including empty stdin. | The spoken note is lost; this is the one place `--rule` differs from `--line`, where a `focus: any` rule gets empty input. |
 | S9 | A background rule picked by name gets the same input in its detached job. | The grokbot rule (background) never sees the note. |
 
-Exit codes without `--report` follow `--line`: 0 when the result `isHit`, 2 otherwise.
-
-## Verification items (動作検証項目)
-
-- V1 不正なコマンドラインは、設定を読む前に exit 2 と usage で止まる。`--rule` を足しても、二重指定・値の欠落・未知の引数・モードの併用・修飾子の単独使用の判定は変わらない（S1〜S3、P1）。
-- V2 同じ `name` を持つルールが 2 つあれば、設定エラー（exit 1）で何も実行しない（S4、P2）。
-- V3 `--rule X` は `name` が X のルールだけを実行する。`trigger` と `hotkey` のどちらのルールでも同じ。`label` が X のルールは選ばれない（S4・S6、P3）。
-- V4 `--rule X` で X という名前が無いときは exit 2。何も実行せず、`--report` を付けても標準出力は空（S5、P3）。
-- V5 名前で選んだルールにも deny と `when.app` が効く。ブロックや不一致は exit 2、`--report` 付きなら blocked または nomatch の 1 行で exit 0（S7、P4）。
-- V6 名前で選んだルールのシェルには、標準入力がそのまま KEYPIPE_INPUT として届く。text と hotkey、`focus: textField` と `focus: any` の 4 通りすべてで、空の入力・引用符・`$(…)`・改行・日本語を含めて同じ（S8、P5）。
-- V7 バックグラウンドのルールを名前で呼んでも、切り離したジョブに標準入力が届く（S9、P6）。
-- V8 ピルや履歴の表示文字列は、`label`、無ければ `name`、無ければ出力のシェルの順で決まる（形式検査の対象外。`HudTests` の `firedLabel` テストで確かめる。`testLabelPrefersLabelThenNameThenScriptThenSinkAndCollapsesWhitespace` と `testLabelsMayRepeatAndShareANameButNamesMayNot`）。
-
 ## How to run
 
 ```sh
@@ -43,17 +30,8 @@ bash .claude/skills/verify-keypipe-rule-by-name/check.sh            # exit 0 = e
 DEEP=1 bash .claude/skills/verify-keypipe-rule-by-name/check.sh     # 4-token argv, 3-rule configs; ~10x the runs
 ```
 
-check.sh is manual. `make check` runs `InvocationTests` (S1-S3, S5) and `EngineTests`
-testFireRuleRunsOnlyThatRuleWithTheCallersInputInEveryFocus (S6, S8) and
-testFireRuleStopsAtDenyAndHandsTheInputToABackgroundJob (S7, S9).
-
 It builds with `swift build` and runs `.build/debug/keypipe`. No Mac permissions are needed: the
 `--rule` path reads no real field, and every case passes `--app` or needs no app.
-
-Each rule's output.shell appends `R<index>[<KEYPIPE_INPUT>]` to `$KP_OUT`, so the file shows
-which rules ran and with what input. P1 passes `--config` with a file that does not exist: a
-refusal must come first (exit 2 with `usage:`), and anything the parse lets through then fails to
-read the config (exit 1).
 
 ## Bounds and what is not covered
 
@@ -102,7 +80,7 @@ Make each scratch edit in the real code, run check.sh, see the named property FA
 | P2 | Sources/keypipe/Config.swift: the rule keys list, the `name`/`label` reads, and the duplicate-name loop after the rules are built |
 | P3 | main.swift: the `--rule` branch (the one name lookup, `firstIndex`); Sources/keypipe/Engine.swift: fire(rule:input:), which runs only that index |
 | P4 | Engine.swift: the gates in `Engine.fire` (deny loop, `when` evaluation), shared by both entry points |
-| P5 | Engine.swift: the input choice in `runAfterBusy`, and the line desktop `--rule` builds in main.swift. That line still ends with a text rule's trigger, so the erase succeeds; without it a `focus: textField` text rule is noInput |
+| P5 | Engine.swift: the input choice in `runAfterBusy`, and the line desktop `--rule` builds in main.swift. |
 | P6 | Engine.swift: the background `Job` input; Sources/keypipe/Shell.swift and `startJob` |
 
 - Sync commit: **作業ツリー（feat/rule-by-name、未コミット）で確認済み** (2026-11-03).

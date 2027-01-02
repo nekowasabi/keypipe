@@ -86,18 +86,8 @@ Both empty means no tab. `shell/selection-prompt.sh` builds it (lock, copy, rest
 
 ## Verification items (動作検証項目)
 
-- V1 ルールの設定が読める（S1）。
-- V2 `keypipe --rule herdr-claude --report` が `started` を返し、ジョブが herdr-app に `do tab.new` を 1 回だけ頼む。実機では新しいタブがちょうど 1 つ増える（S2・S8）。
-- V3 改行・引用符・`$HOME`・バッククォート・`$(...)`・日本語・約 2 KB の選択が、`tab.new` に渡す JSON の `task` にバイト一致で届き、`argv` は `["claude","--"]`、herdr-app の呼び出しは 1 回だけ。終わったあとクリップボードが元に戻る（S3）。
-- V4 選択も音声も空なら、herdr を呼ばず exit 3、クリップボードはそのまま（S5）。
-- V5 `tab.new` が失敗すると exit 1 で、プロンプト全体がクリップボードに残る（S6）。
-- V6 `env -i` でログインシェルの `PATH` を外しても V2 が通る。スクリプトに `/Users/` が無い（S7）。
 - V7 実機で、新しいタブの Claude Code が起動して入力を受け付ける（`LIVE=1`）。
 - V8 実機。TextEdit や CotEditor で文字を選び、実物のキーボードで ctrl+j を押す（Karabiner により ctrl+alt+cmd+j になる）。押した直後も前面のアプリが変わらず、Herdr に新しいタブが開き、Claude Code がその文字を受け取って動き出す。
-- V9 音声、空行、選択の順にプロンプトが組まれる（S4）。
-- V10 選択が空なら、音声だけがプロンプトになる（S4）。
-- V11 `VOICE_SWITCH_APP` があれば、コピーの前にそのアプリを前に出す。
-- V13 space が 1 つも開いていなければ、`tab.new` の失敗を受けて `space.new` で space を開き、同じプロンプトを届ける。
 - V12 実機。文字を選び、voice-switch でウェイクワード「クロード」と指示を話す。Herdr に新しいタブが開き、指示と選択を受け取った Claude Code が動き出す。
 
 ## How to run

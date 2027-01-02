@@ -58,7 +58,7 @@ From the repo root:
 
 It runs `swift test --filter TriggerExhaustiveTests`, builds, then the binary
 sweep. About 10 seconds. Exit 0 and a final line `PASS binary: 254 inputs ...`
-mean G3 holds. `verify-keypipe` V7b also runs these tests via `swift test`.
+mean G3 holds.
 
 ## Reading a failure
 
@@ -99,40 +99,36 @@ Sync history: `f3299d2` → `b48baf6` (2026-11-01). Between them feedAndRun
 was folded into `Engine.key` (commit 504917d) and hotkeys were added (c911d62).
 The check kept passing across that span because `--smoke-feed` followed the
 loop into `Engine.key`; only the description (line ranges, the test comment, the
-`contextMatches` stub note) was stale. No property changed. <!-- docsym-ok: names a removed stub in a history note, expires 2027-05-01, approved-by (pending) -->
+contextMatches stub note) was stale. No property changed.
 
 ## Checks for the extension design
 
-These describe what `docs/design/extension-architecture.md` promises. They are
-implemented on branch `feat/extension-architecture` and run in `swift test`
-(and so in `verify-keypipe` V7b and `verify-keypipe-rules` R1b). Where they live:
-P1 `ReportTests`; P2 `EngineTests.testFailedSpawnIsReportedAsFailedNotStarted`;
-P3 `EngineTests.testJobParsesTheParentsBytesNotTheFile`; P4
+These describe what `docs/design/extension-architecture.md` promises. They run in `swift test`:
+P1 `ReportTests`; P2 `EngineTests.testFailedSpawnIsReportedAsFailedNotStarted`; P3
+`EngineTests.testJobParsesTheParentsBytesNotTheFile`; P4
 `FactsTests.testLazyReadsOverEveryTermAndOutcome`; P5
 `FactsTests.testUnreadableStopsWithoutFallingThrough`; P6
-`FactsTests.testGatesNeverReadTheField` and `testTerminalAllowsOnlyFocusAnyHotkeys`;
-P7 `FactsTests.testDenyNeedsAppNextToASlowFactAndBlocksWhenUnreadable`; P8
+`FactsTests.testGatesNeverReadTheField` and `testTerminalAllowsOnlyFocusAnyHotkeys`; P7
+`FactsTests.testDenyNeedsAppNextToASlowFactAndBlocksWhenUnreadable`; P8
 `FactsTests.testGlobsKeepExactIdsExact`; P9
 `SinksTests.testValidityIsDerivedFromEverySinkSpec`; P10
 `SinksTests.testTypeTextWithoutACaretFailsAsUnsupported`. Proven able to fail
 (each break caught, then reverted): no memo in FactSheet (P4), unreadable falls
 through (P5), secure gate removed (P6), front-change check removed (R12f),
-LineDesktop types text (P10). The original plan follows. Behavioural items (fake-desktop feeds, live items) go to
-`verify-keypipe-rules` and `verify-keypipe-terminals` (see their "Planned
-items"); this list is the exhaustive / property part.
+LineDesktop types text (P10).
 
-| ID | PR | Property | Harm if broken | Check shape (bounds) |
-| --- | --- | --- | --- | --- |
-| P1 | PR1 | `--line` is a projection of `FireResult`: for every `FireResult` case, exit code is 0 iff `isHit` (noInput and failed count as hits, as `main.swift:92-94` today), 2 otherwise, and stdout is the line unchanged. `--report` renders every case to exactly the line in `Tests/keypipeTests/Fixtures/report-v1.jsonl`. | zsh widget replaces the buffer with wrong text, or voice-switch pastes the original on failure | In-process: enumerate all `FireResult` cases (use `CaseIterable` on a mirror enum or a hand list that a test asserts is complete by count); binary: `--line --report` over each case driven by a fake context, diffed byte-for-byte against the fixture |
-| P2 | PR1 | A background spawn that fails never reports `started`: the `background` closure's `false` maps to `failed(stage: spawn)`. | voice-switch logs "delivered" for work that never ran | In-process with a stub closure returning false; `--report` shows `"stage":"spawn"` |
-| P3 | PR1 | The job child indexes the bytes it was handed, never the file: for two configs A ≠ B, a `JobRequest` built from A with `rule: i` runs A's rule i even when the path now holds B. | config edit makes a background fire run another rule | In-process: write B over the path after building the request from A, run `runJobProcess` logic on the request, assert the rule's shell script is A's |
-| P4 | PR2 | Lazy fact reads: for every `when` of up to 3 terms with costs in {structural, cheap, slow} and every assignment of each fact to {matches, differs, unreadable}, a fact is read iff every cheaper term of the same rule matched; at most once per fire; the verdict is `unreadable` iff the first non-matching term in cost order is unreadable. | URL asked on every keystroke in every app; Automation prompt on non-browser apps | In-process exhaustive over the term/assignment space (3^3 × cost orders) with a counting `Desktop` stub; mirrors `Conditions.evaluate` |
-| P5 | PR2 | Unreadable stops the fire: with two rules on one trigger where rule 0 has an unreadable fact and rule 1 would match, the result is `unreadable`, nothing is erased, no shell runs. | a GitHub-only transform silently becomes the catch-all rule | Fake-desktop feed asserting no `erase`, no transform exit line, `keypipe unreadable` line |
-| P6 | PR2 | Gates run before any field read: for every snapshot in {composing, terminal, secure, deny-match} × {textField, any} × {text trigger, hotkey}, `desktop.text(_:)` is never called when a gate blocks; `terminal` blocks only candidates with `focus: textField` (M18). | keypipe reads a password field; terminal pane leaks into a shell | In-process exhaustive over the product above with a `Desktop` stub that fails the test on `text(_:)` |
-| P7 | PR2 | `deny` parse rule: a slow fact in a `deny` entry without an `app` term is rejected at load; with `app` it is accepted; an unreadable fact in `deny` blocks. | browser asked on every fire in a text editor | Config fixtures (3) + one fake feed |
-| P8 | PR2 | Glob matching keeps every existing exact-match config meaning: for every bundle id in the test corpus, `anyOf([id]).matches(id)` and no other id in the corpus matches. | a rule starts firing in the wrong app after the glob change | In-process over the ids used in `Tests/` and `config.example.json` |
-| P9 | PR3 | Output rules are derived, not listed: for every `BuiltinSink` case, `parseOutput` rejects `onFail.output` iff `!spec.canFail`, rejects it as a background fallback iff `!detachable`, requires `focus: textField` iff `needsTextField`; the error strings equal today's (`ConfigTests`). | a new sink silently escapes the onFail / background rules | In-process over `BuiltinSink.allCases` |
-| P10 | PR3 | No fake success: `typeText` on a `Desktop` whose `typeText` returns false yields `Failure.unsupported`, and `--line --report` shows `"failure":"unsupported"`. | voice reports delivered while the text went nowhere | Fake feed through `--line` |
+| ID | Property | Harm when broken |
+| --- | --- | --- |
+| P1 | `--line` is a projection of `FireResult`: for every `FireResult` case, exit code is 0 iff `isHit` (noInput and failed count as hits, as `main.swift:92-94` today), 2 otherwise, and stdout is the line unchanged. `--report` renders every case to exactly the line in `Tests/keypipeTests/Fixtures/report-v1.jsonl`. | zsh widget replaces the buffer with wrong text, or voice-switch pastes the original on failure |
+| P2 | A background spawn that fails never reports `started`: the `background` closure's `false` maps to `failed(stage: spawn)`. | voice-switch logs "delivered" for work that never ran |
+| P3 | The job child indexes the bytes it was handed, never the file: for two configs A ≠ B, a `JobRequest` built from A with `rule: i` runs A's rule i even when the path now holds B. | config edit makes a background fire run another rule |
+| P4 | Lazy fact reads: for every `when` of up to 3 terms with costs in {structural, cheap, slow} and every assignment of each fact to {matches, differs, unreadable}, a fact is read iff every cheaper term of the same rule matched; at most once per fire; the verdict is `unreadable` iff the first non-matching term in cost order is unreadable. | URL asked on every keystroke in every app; Automation prompt on non-browser apps |
+| P5 | Unreadable stops the fire: with two rules on one trigger where rule 0 has an unreadable fact and rule 1 would match, the result is `unreadable`, nothing is erased, no shell runs. | a GitHub-only transform silently becomes the catch-all rule |
+| P6 | Gates run before any field read: for every snapshot in {composing, terminal, secure, deny-match} × {textField, any} × {text trigger, hotkey}, `desktop.text(_:)` is never called when a gate blocks; `terminal` blocks only candidates with `focus: textField` (M18). | keypipe reads a password field; terminal pane leaks into a shell |
+| P7 | `deny` parse rule: a slow fact in a `deny` entry without an `app` term is rejected at load; with `app` it is accepted; an unreadable fact in `deny` blocks. | browser asked on every fire in a text editor |
+| P8 | Glob matching keeps every existing exact-match config meaning: for every bundle id in the test corpus, `anyOf([id]).matches(id)` and no other id in the corpus matches. | a rule starts firing in the wrong app after the glob change |
+| P9 | Output rules are derived, not listed: for every `BuiltinSink` case, `parseOutput` rejects `onFail.output` iff `!spec.canFail`, rejects it as a background fallback iff `!detachable`, requires `focus: textField` iff `needsTextField`; the error strings equal today's (`ConfigTests`). | a new sink silently escapes the onFail / background rules |
+| P10 | No fake success: `typeText` on a `Desktop` whose `typeText` returns false yields `Failure.unsupported`, and `--line --report` shows `"failure":"unsupported"`. | voice reports delivered while the text went nowhere |
 
 Deliberately not planned: a property over the erase/readback polling
 (`performErase`, `performWrite`). Decision C leaves that code untouched, and

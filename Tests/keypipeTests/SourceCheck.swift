@@ -336,3 +336,27 @@ func unusedDeclarations(_ sources: [(file: String, text: String)]) -> [Declarati
     }
     return all.indices.filter { !live.contains($0) }.map { all[$0] }
 }
+
+private let scriptRules: [(regex: NSRegularExpression, fix: String)] = [
+    (
+        #"(command -v|which|type)\s+swift-format|swift[- ]format\s+(lint\s+)?--|swift format\s+lint"#,
+        "looks up the formatter itself. Call `make -s -C \"$REPO\" lint` instead."
+    ),
+    (
+        #"\b(grep|rg)\b('[^']*'|"[^"]*"|[^|;&'"])*?\s["']?(\$\{?REPO\}?/)?(Sources|Tests|src|tests)(/|["'\s;]|$)"#,
+        "greps source code. Run the binary or `swift test` instead, or add a check to Tests/keypipeTests/SourceCheckTests.swift."
+    ),
+].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+
+/// Problems in one verify script under .claude/skills.
+func scriptProblems(_ script: String, file: String) -> [String] {
+    var problems: [String] = []
+    for (index, line) in script.components(separatedBy: "\n").enumerated() {
+        if line.trimmingCharacters(in: .whitespaces).hasPrefix("#") { continue }
+        let range = NSRange(line.startIndex..., in: line)
+        for rule in scriptRules where rule.regex.firstMatch(in: line, range: range) != nil {
+            problems.append("\(file):\(index + 1): \(rule.fix)")
+        }
+    }
+    return problems
+}

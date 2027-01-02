@@ -12,7 +12,7 @@ with Ctrl-C or `kill -TERM`.
 
 ## Driving it with verify.sh
 
-V2a-V2f: entrypoint presence, no-menu-bar grep, signal grep, start-line grep,
+V2a, V2e, V2f: entrypoint presence,
 `swift build`, then launch `.build/debug/keypipe`, assert the start line and
 liveness, SIGTERM it. Transcript lands in the evidence dir.
 
