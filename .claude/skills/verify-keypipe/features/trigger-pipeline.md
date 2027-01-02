@@ -13,8 +13,7 @@ mapped action fires.
 
 ## Driving it with verify.sh
 
-V5a-V5c: matcher module with `feed`, unit test asserting `@@@` detection,
-hook doc grep (`CGEvent`/tap in README or sources).
+V5c, V5e: hook doc grep in README, then `--smoke-feed` runs a shell rule.
 
 ## Gotchas
 

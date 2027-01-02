@@ -22,7 +22,7 @@ export KP_OUT="$WORK/out"
 status=0
 
 # ---------------------------------------------------------------- P1 command line
-# Spec of the single parse in Sources/keypipe/main.swift, with --rule added.
+# Spec of the single parse in Sources/keypipe/Invocation.swift, with --rule added.
 TAKES=" --rule --line --app --config "
 ALONE=" --report --triggers --feed-stdin "
 MODES=(--triggers --line --rule --feed-stdin)

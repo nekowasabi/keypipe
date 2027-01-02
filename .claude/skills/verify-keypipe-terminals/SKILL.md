@@ -12,7 +12,6 @@ Acceptance items for "rules in the JSON also work in terminals". In TextEdit, `h
 The JSON stays the only place rules live. zsh's line editor is the terminal's input and output; keypipe's engine runs the rule.
 
 - `shell/keypipe.zsh` is a ZLE widget the user sources from `.zshrc`. It reads `KEYPIPE_BIN`, `KEYPIPE_CONFIG`, and optional `KEYPIPE_APP`. It gets the trigger list once from `keypipe --triggers`. When `LBUFFER` ends with a trigger, it calls the bridge with `BUFFER` minus the trigger and sets `BUFFER` to stdout on exit 0. It never calls `accept-line`.
-- `keypipe --config C --triggers` prints each text trigger on its own line, exit 0.
 - `keypipe --config C --line <trigger> [--app <bundle id>]` reads the line (trigger removed) on stdin. The line is the focused text field. The rule is selected, transformed and output exactly as a daemon fire would. stdout is the new line: the result for `replaceInput`, the input unchanged for any other output or when a later stage fails. Exit 0 when a rule matched, 2 when none (empty stdout, the widget keeps the trigger), 1 on invalid config. `--app` defaults to the frontmost app (decided 2026-11-01). The harness passes it because under tmux the test has no frontmost terminal of its own.
 - `output: {"shell": "...", "background": true}` returns at once, from the bridge and from a daemon fire alike. The transform (if any) and the shell run in a detached job. The job writes its transcript lines to `${XDG_STATE_HOME:-~/.local/state}/keypipe/jobs.log` for checking later, and on failure runs `onFail.output` or notifies. `background` exists only on the shell output, so a `replaceInput` rule cannot ask for it. The job is detached from the caller's session so closing the terminal does not kill it, and ends at the top-level `backgroundTimeout` (seconds, positive, default 300 proposed), which counts as a failure.
 - The daemon stays silent in terminals. A terminal is an app whose process holds a pty master (`/dev/ptmx`). Measured 2026-11-01 with `lsof /dev/ptmx`: `iTerm2`, `ghostty`, `wezterm-gui` and `herdr` hold it, TextEdit does not. No bundle-id list. There it does not erase, read the AX field (the whole pane), write, notify, or run shells. This closes the leak F1 shows. `--context` gains `"ownsPty": bool` for the fake desktop.
@@ -50,32 +49,10 @@ Live preconditions: Accessibility for the binary and the running terminal, Autom
 
 ## Items
 
+`verify.sh` names each automated B, J, F and W item in its output.
+
 | ID | What | Harness |
 | --- | --- | --- |
-| B0 | `--triggers` lists `@@@` and `;;;`. Gates B1-B8: when it fails each B item fails with `bridge not implemented` instead of hanging in the daemon loop | bridge |
-| B1 | `@@@` on `hello`: exit 0, stdout `HELLO` | bridge |
-| B2 | `;;;` on `fix the flaky test`: stdout is the line, `B.sent` is the line | bridge |
-| B3 | `%%%` (`rev`) on `abc`: `cba` | bridge |
-| B4 | `^^^` (TextEdit only) with a terminal app: exit 2, empty stdout | bridge |
-| B5 | `$(...)`, backticks and quotes pass byte-exact to stdout and `.sent`, the embedded `touch` never runs | bridge |
-| B6 | `こんにちは abc` becomes `こんにちは ABC` | bridge |
-| B7 | transform exits 3: exit 0, stdout is the original line | bridge |
-| B8 | `shellTimeout: 1`, transform `sleep 5`: returns the original line within 3 s | bridge |
-| J1 | background shell (`sleep 2`, then write `$1`) through the bridge: returns within 1 s with the line, `.sent` absent at return and equal to the line 4 s later, `jobs.log` has `output-shell exit 0` | bridge |
-| J2 | background shell `exit 7`: bridge returns the line, `jobs.log` has `output-shell exit 7` and `apply notify` | bridge |
-| J3 | the same background rule fired by the daemon in TextEdit (`--smoke-feed`): returns within 1 s, `.sent` is `note` later | fake desktop |
-| J4 | bridge called inside a tmux session that is killed right after it returns: `.sent` still appears (job survives closing the terminal) | bridge + tmux |
-| J5 | `backgroundTimeout: 2`, job `sleep 10`: no `.sent`, `jobs.log` has `output-shell timeout 2` and `apply notify` | fake desktop |
-| J6 | `backgroundTimeout: 0`: exit 1, `invalid config: backgroundTimeout must be positive` | config |
-| F1-`<term>` | context = terminal bundle id with `ownsPty:true`, `focusIsTextField:true`, two-line field with `secret-token-123`, `textField` rule sending `$1`: no `.sent`, no `erase 1+`. `<term>` includes `unknown` (`com.example.someterm`), so a bundle-id list cannot pass | fake desktop |
-| F2 | same with TextEdit and `ownsPty:false`: `.sent` holds the whole field (control: F1 can see a leak) | fake desktop |
-| W1 | `hello@@@` Return: recv `HELLO` | tmux + zsh |
-| W2 | `fix the flaky test;;;`: recv is the line without trigger, `W.sent` is the line | tmux + zsh |
-| W3 | `abc%%%`: recv `cba` (proves the widget delegates to the JSON) | tmux + zsh |
-| W4 | `marker` Return, `hello@@@`: recv `marker`, `HELLO` (prompt and previous line stay out) | tmux + zsh |
-| W5 | `hello@@`: recv unchanged (no false fire) | tmux + zsh |
-| W6 | `ab cd`, cursor after `ab`, `@@@`: recv `AB CD` (input is the whole line) | tmux + zsh |
-| W7 | `hello^^^`: recv unchanged (nomatch keeps the trigger) | tmux + zsh |
 | L0 / L1 | daemon started / alive at the end | live |
 | T0/T1-`<term>` | probe and daemon transcript while typing, recorded | live |
 | T2-`<term>` | `hello@@@`: recv `marker`, `HELLO`; daemon delta has no `erase 1+` and no `apply` | live |

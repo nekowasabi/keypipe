@@ -76,6 +76,9 @@
 
 `--smoke-feed` の終了コードは、ルールが一つでも一致すれば 0（段が失敗しても 0）、どれも一致しなければ 2、設定が不正なら 1。
 
+`--line` と `--rule` の終了コードは、一致 0、何も走らなければ 2、設定不正 1、引数の不正（空の `--line` を含む）2。`--report` 付きは報告を書けたら 0。
+ゲートで止まった発火の `blocked` の理由は `terminal`・`composing`・`secure`・`deny`・`front-changed`。
+
 ## 名前による単発実行（2026-11-03 追加）
 
 `keypipe --rule grokbot` は `name` が `grokbot` のルールだけを選ぶ。`trigger` と

@@ -14,7 +14,7 @@ Copy `config.example.json`, set a trigger and command, run
 
 V3a-V3c: example file plus README format doc, `python3` JSON validity with
 `@@@` and `rules` keys, invalid-config run expecting non-zero exit or an
-error line (static error-path grep when no binary).
+error line.
 
 ## Gotchas
 

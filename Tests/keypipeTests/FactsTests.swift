@@ -78,17 +78,17 @@ final class FactsTests: XCTestCase {
     /// never calls text(_:).
     func testGatesNeverReadTheField() throws {
         let hotkey = try Hotkey.parse("ctrl+@")
-        let snapshots: [(Snapshot, String)] = [
-            (Snapshot(app: "editor", focus: .composing, field: Field(token: 0)), "composing"),
-            (Snapshot(app: "term", focus: .terminal), "terminal"),
-            (Snapshot(app: "editor", focus: .nothing, secure: true), "secure"),
-            (Snapshot(app: "bank", focus: .text, field: Field(token: 0)), "deny"),
+        let snapshots: [(Snapshot, FireResult.Gate)] = [
+            (Snapshot(app: "editor", focus: .composing, field: Field(token: 0)), .composing),
+            (Snapshot(app: "term", focus: .terminal), .terminal),
+            (Snapshot(app: "editor", focus: .nothing, secure: true), .secure),
+            (Snapshot(app: "bank", focus: .text, field: Field(token: 0)), .deny),
         ]
         for (snap, word) in snapshots {
             for focus in [When.Focus.textField, .any] {
                 for trigger in [Trigger.text("@@@"), .hotkey(hotkey)] {
                     // M18: a focus-any hotkey is allowed in a terminal.
-                    if word == "terminal" && trigger.isHotkey && focus == .any { continue }
+                    if word == .terminal && trigger.isHotkey && focus == .any { continue }
                     let desktop = CountingDesktop(snap)
                     let rule = Rule(
                         trigger: trigger, when: When(focus: focus),
@@ -213,7 +213,7 @@ final class FactsTests: XCTestCase {
                 XCTFail("nothing runs")
                 return .exited(0, stdout: "")
             }, emit: { lines.append($0) })
-        XCTAssertEqual(engine.fire("@@@"), .blocked("front-changed"))
+        XCTAssertEqual(engine.fire("@@@"), .blocked(.frontChanged))
         XCTAssertEqual(desktop.fieldText, "x@@@")
         XCTAssertTrue(lines.contains("keypipe front-changed @@@"))
     }
@@ -256,7 +256,7 @@ final class FactsTests: XCTestCase {
                     XCTFail("nothing runs")
                     return .exited(0, stdout: "")
                 }, emit: { _ in })
-            XCTAssertEqual(engine.fire("@@@"), .blocked("front-changed"), "\(later)")
+            XCTAssertEqual(engine.fire("@@@"), .blocked(.frontChanged), "\(later)")
             XCTAssertEqual(desktop.backspaces, 0, "\(later)")
         }
         // The focus moves to another field of the same app while the re-check waits for the trigger.
@@ -271,7 +271,7 @@ final class FactsTests: XCTestCase {
                 XCTFail("nothing runs")
                 return .exited(0, stdout: "")
             }, emit: { _ in })
-        XCTAssertEqual(engine.fire("@@@"), .blocked("front-changed"))
+        XCTAssertEqual(engine.fire("@@@"), .blocked(.frontChanged))
         XCTAssertEqual(moving.backspaces, 0)
     }
 
@@ -317,7 +317,7 @@ final class FactsTests: XCTestCase {
             #"{"deny":[{"app":["com.google.Chrome"],"url":["*bank.example*"]}],"rules":[{"trigger":"@@@"}]}"#
         )
         for (url, expected) in [
-            (FactRead.value("https://bank.example/x"), FireResult.blocked("deny")),
+            (FactRead.value("https://bank.example/x"), FireResult.blocked(.deny)),
             (.value("https://github.com"), .delivered(rule: 0, viaFallback: false)),
             (.unreadable("timeout"), .unreadable(fact: "url", reason: "timeout")),
         ] {
@@ -338,7 +338,7 @@ final class FactsTests: XCTestCase {
         var engine = Engine(
             config: config, desktop: editor, shell: { _, _, _, _ in .exited(0, stdout: "") },
             emit: { _ in })
-        XCTAssertNotEqual(engine.fire("@@@"), .blocked("deny"))
+        XCTAssertNotEqual(engine.fire("@@@"), .blocked(.deny))
         XCTAssertEqual(
             editor.reads, [], "deny never asks the browser while another app is in front")
     }

@@ -8,9 +8,9 @@ extension FireResult {
     var reportJSON: String {
         var object: [String: Any] = ["v": 1]
         switch self {
-        case .blocked(let word):
+        case .blocked(let gate):
             object["outcome"] = "blocked"
-            object["reason"] = word
+            object["reason"] = gate.rawValue
         case .noMatch:
             object["outcome"] = "nomatch"
         case .unreadable(let fact, let reason):
@@ -43,3 +43,19 @@ extension FireResult {
         return String(decoding: data, as: UTF8.self)
     }
 }
+
+/// Why a one-shot `keypipe` run ended. main.swift exits through these cases, and
+/// ContractDocTests requires the docs to state the same codes.
+enum Ending: CaseIterable {
+    case done, matched, reported, nothingRan, badConfig, badArgument, unknownRule
+
+    var code: Int32 {
+        switch self {
+        case .done, .matched, .reported: return 0
+        case .badConfig: return 1
+        case .nothingRan, .badArgument, .unknownRule: return 2
+        }
+    }
+}
+
+func finish(_ ending: Ending) -> Never { exit(ending.code) }

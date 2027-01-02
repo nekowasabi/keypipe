@@ -94,6 +94,7 @@ struct TriggerMatcher {
         chars.removeAll(keepingCapacity: true)
     }
 
+    /// A hit clears the buffer, so the next match starts after it.
     @discardableResult
     mutating func feed(_ character: Character) -> String? {
         chars.append(character)
@@ -103,6 +104,7 @@ struct TriggerMatcher {
         let current = buffer
         for trigger in triggers where !trigger.isEmpty {
             if current.hasSuffix(trigger) {
+                reset()
                 return trigger
             }
         }

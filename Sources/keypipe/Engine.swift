@@ -132,10 +132,8 @@ struct Job: Codable, Equatable {
 /// What one fire did. The single source for --line's exit code, --smoke-feed's hit count,
 /// --report's JSON and the pill.
 enum FireResult: Equatable {
-    /// A gate stopped the fire before anything was erased or run. The word is the transcript
-    /// token: terminal, composing, secure, deny (before any rule is looked at), front-changed (the
-    /// front moved during a slow read, after the rule was chosen).
-    case blocked(String)
+    /// A gate stopped the fire before anything was erased or run.
+    case blocked(Gate)
     case noMatch
     /// A condition fact could not be read. The fire stops: it does not fall through to the
     /// next rule of the same trigger, so a rule meant for one site never turns into another.
@@ -150,7 +148,14 @@ enum FireResult: Equatable {
     case started(rule: Int)
     case failed(rule: Int, stage: Stage, failure: String)
 
-    enum Stage: String { case env, transform, output, spawn }
+    /// The raw value is the transcript token and the `reason` of a blocked report.
+    enum Gate: String, CaseIterable {
+        case terminal, composing, secure, deny
+        /// The front moved during a slow read, after the rule was chosen.
+        case frontChanged = "front-changed"
+    }
+
+    enum Stage: String, CaseIterable { case env, transform, output, spawn }
 
     /// "A rule matched", as --line's exit 0 and --smoke-feed's hits have always meant.
     var isHit: Bool {
@@ -201,7 +206,6 @@ struct Engine {
 
     mutating func key(_ character: Character) {
         guard let text = matcher.feed(character) else { return }
-        matcher.reset()
         fire(.text(text))
     }
 
@@ -229,6 +233,10 @@ struct Engine {
         -> FireResult
     {
         let snapshot = desktop.snapshot()
+        func block(_ gate: FireResult.Gate) -> FireResult {
+            emit("keypipe \(gate.rawValue) \(trigger)")
+            return .blocked(gate)
+        }
         // Gates, before any rule and before any field read.
         var candidates = candidates
         if snapshot.focus == .terminal {
@@ -237,25 +245,21 @@ struct Engine {
             candidates =
                 trigger.isHotkey ? candidates.filter { config.rules[$0].when.focus == .any } : []
             guard !candidates.isEmpty else {
-                emit("keypipe terminal \(trigger)")
-                return .blocked("terminal")
+                return block(.terminal)
             }
         }
         guard snapshot.focus != .composing else {
-            emit("keypipe composing \(trigger)")
-            return .blocked("composing")
+            return block(.composing)
         }
         guard !snapshot.secure else {
-            emit("keypipe secure \(trigger)")
-            return .blocked("secure")
+            return block(.secure)
         }
         let sheet = FactSheet(snapshot, desktop: desktop)
         for entry in config.deny {
             switch entry.evaluate(sheet) {
             case .noMatch: continue
             case .match:
-                emit("keypipe deny \(trigger)")
-                return .blocked("deny")
+                return block(.deny)
             case .unreadable(let fact, let reason):
                 // Fail safe: an exclusion that cannot be checked stops the fire, and says why, so a
                 // missing Automation permission is not a silent dead trigger.
@@ -300,8 +304,7 @@ struct Engine {
                 if !moved { moved = !snapshot.isStillFront(desktop.snapshot(), desktop) }
             }
             if moved {
-                emit("keypipe front-changed \(trigger)")
-                return .blocked("front-changed")
+                return block(.frontChanged)
             }
         }
         hits += 1

@@ -202,9 +202,9 @@ GitHub でその PR の先頭コミットに対応する許可済みの失敗実
 | 技術計測 | 推論期限・保留期限・低確信しきい値 | 擬似発話セットと実機で誤実行ゼロ・全拒否なしを計測して決定 | 実装後に技術側     |
 
 [llm]: ../../shell/llm.sh#L1-L30
-[main]: ../../Sources/keypipe/main.swift#L163-L202
+[main]: ../../Sources/keypipe/main.swift#L111-L150
 [config]: ../../Sources/keypipe/Config.swift#L229-L246
-[engine]: ../../Sources/keypipe/Engine.swift#L321-L361
+[engine]: ../../Sources/keypipe/Engine.swift#L324-L364
 [readme]: ../../README.ja.md#L288-L343
 [linedesktop]: ../../Sources/keypipe/LineDesktop.swift#L1-L30
 [shell]: ../../Sources/keypipe/Shell.swift#L66-L80

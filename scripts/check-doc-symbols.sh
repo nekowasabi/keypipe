@@ -20,8 +20,19 @@ if [ "${#cs_dirs[@]}" -gt 0 ]; then
   words=$(printf '%s\n%s' "$words" "$(grep -rhoE '[A-Za-z_][A-Za-z0-9_]*' --include='*.cs' "${cs_dirs[@]}" | sort -u)" | sort -u)
 fi
 fail=0
+today=$(date +%Y-%m-%d)
 for doc in README.md README.ja.md .claude/skills/*/SKILL.md; do
-  skip=" $(grep -n 'docsym-ok:' "$doc" | cut -d: -f1 | tr '\n' ' ') "
+  skip=" "
+  while IFS=: read -r line text; do
+    [ -n "$line" ] || continue
+    if [[ $text =~ docsym-ok:\ [^,]+,\ expires\ ([0-9]{4}-[0-9]{2}-[0-9]{2}),\ approved-by\ ([A-Za-z][^[:space:]]*) ]] &&
+      [[ ! ${BASH_REMATCH[1]} < $today ]]; then
+      skip="$skip$line "
+    else
+      echo "$doc:$line: docsym-ok needs a reason, an unexpired date and an approver: <!-- docsym-ok: reason, expires YYYY-MM-DD, approved-by NAME -->"
+      fail=1
+    fi
+  done < <(grep -n 'docsym-ok:' "$doc")
   while IFS=: read -r line tok; do
     case "$skip" in *" $line "*) continue ;; esac
     tok=${tok//\`/}
@@ -39,7 +50,7 @@ for doc in README.md README.ja.md .claude/skills/*/SKILL.md; do
     fi
     for part in "${parts[@]}"; do
       if ! grep -qxF -- "$part" <<< "$words"; then
-        echo "$doc:$line: \`$tok\` is not in Sources/ or Tests/ (renamed or removed?)"
+        echo "$doc:$line: \`$tok\` is not in Sources/ or Tests/ (renamed or removed?). Use the current name from Sources/ or Tests/, or drop the backticks for a name outside this code."
         fail=1
         break
       fi

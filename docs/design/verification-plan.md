@@ -28,18 +28,6 @@
 
 `.claude/skills/verify-keypipe-rules/`（`SKILL.md`, `verify.sh`, `features/`）。
 
-| ID | 内容 | 方法 |
-| --- | --- | --- |
-| R0a/b | macOS、swift | doctor |
-| R1a-c | build、`swift test`、`swift-format lint --strict` | build |
-| R2a-g | 設定の境界（不正な設定の拒否、最小ルールの受理） | 偽 Desktop |
-| R3a-d | ルール選択（focus、app、不成立、設定順） | 偽 Desktop |
-| R4a/b | トリガーを消してから欄を読む | 偽 Desktop |
-| R5a-c | 変換の入力経路、末尾改行、失敗時 | 偽 Desktop |
-| R6a-c | `output.shell` への受け渡し、実 tmux | 偽 Desktop + tmux |
-| R7 | 日本語 | 偽 Desktop |
-| M0-M4 | Accessibility、TextEdit での置換と送信、Finder で不発火、iTerm2 の観測 | 実機 |
-
 偽 Desktop は `keypipe --config C --context X.json --smoke-feed KEYS`。実機は daemon を起動し `System Events` で打鍵、AppleScript で TextEdit の本文を読み戻す。出力行の契約は `SKILL.md` の表。
 
 ## チームレビューの結果（ateam review、run 7504bf9d936e）

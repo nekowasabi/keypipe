@@ -6,7 +6,7 @@ import XCTest
 /// code is the projection isHit. voice-switch decodes a copy of the same golden file.
 final class ReportTests: XCTestCase {
     static let golden: [(FireResult, Bool)] = [
-        (.blocked("terminal"), false),
+        (.blocked(.terminal), false),
         (.noMatch, false),
         (.unreadable(fact: "url", reason: "timeout"), false),
         (.noInput(rule: 0), true),
